@@ -1,0 +1,60 @@
+name: Build 5PicFind macOS App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-14
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Universal Release Binary (Apple Silicon + Intel)
+        run: |
+          swift build -c release --arch arm64 --arch x86_64
+          BIN_PATH=".build/apple/Products/Release/5PicFind"
+          APP_BUNDLE="dist/5PicFind.app"
+          mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
+          cp "${BIN_PATH}" "${APP_BUNDLE}/Contents/MacOS/5PicFind"
+          chmod +x "${APP_BUNDLE}/Contents/MacOS/5PicFind"
+          cat > "${APP_BUNDLE}/Contents/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleDevelopmentRegion</key>
+              <string>vi</string>
+              <key>CFBundleExecutable</key>
+              <string>5PicFind</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.atinproduction.5picfind</string>
+              <key>CFBundleInfoDictionaryVersion</key>
+              <string>6.0</string>
+              <key>CFBundleName</key>
+              <string>5PicFind</string>
+              <key>CFBundleDisplayName</key>
+              <string>5PicFind</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0.0</string>
+              <key>CFBundleVersion</key>
+              <string>1</string>
+              <key>LSMinimumSystemVersion</key>
+              <string>13.0</string>
+              <key>NSHighResolutionCapable</key>
+              <true/>
+          </dict>
+          </plist>
+          EOF
+          codesign --force --deep --sign - "${APP_BUNDLE}"
+          cd dist && zip -r 5PicFind-macOS-Universal.zip 5PicFind.app
+
+      - name: Upload 5PicFind.app Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 5PicFind-macOS-Universal
+          path: dist/5PicFind-macOS-Universal.zip
