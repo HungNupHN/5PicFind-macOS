@@ -3,7 +3,12 @@ name: Build 5PicFind macOS App
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'releases/**'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-macos:
@@ -17,7 +22,7 @@ jobs:
           swift build -c release --arch arm64 --arch x86_64
           BIN_PATH=".build/apple/Products/Release/5PicFind"
           APP_BUNDLE="dist/5PicFind.app"
-          mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
+          mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources" releases
           cp "${BIN_PATH}" "${APP_BUNDLE}/Contents/MacOS/5PicFind"
           chmod +x "${APP_BUNDLE}/Contents/MacOS/5PicFind"
           cat > "${APP_BUNDLE}/Contents/Info.plist" <<'EOF'
@@ -51,10 +56,20 @@ jobs:
           </plist>
           EOF
           codesign --force --deep --sign - "${APP_BUNDLE}"
-          cd dist && zip -r 5PicFind-macOS-Universal.zip 5PicFind.app
+          (cd dist && zip -r ../releases/5PicFind-macOS-Universal.zip 5PicFind.app)
+
+      - name: Commit built macOS app to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add releases/5PicFind-macOS-Universal.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update built 5PicFind-macOS-Universal.zip [skip ci]"
+            git push
+          fi
 
       - name: Upload 5PicFind.app Artifact
         uses: actions/upload-artifact@v4
         with:
           name: 5PicFind-macOS-Universal
-          path: dist/5PicFind-macOS-Universal.zip
+          path: releases/5PicFind-macOS-Universal.zip
